@@ -1,5 +1,7 @@
 from django.conf import settings
 from django.contrib.contenttypes.models import ContentType
+from django.core.exceptions import ObjectDoesNotExist
+from django.db.models import Model
 from django.forms import ModelForm
 from django.forms.utils import ErrorList
 from django.http import Http404
@@ -37,13 +39,27 @@ class ReviewAddForm(ModelForm):
         return self.cleaned_data
 
 
+def _get_reviewable_object(content_type_id: str | int | None, content_id: str | int | None) -> Model:
+    """Returns the object with ``content_id`` of the content type ``content_type_id``. Raises Http404 if the content
+    type is unknown, its model is not listed in the setting ``REVIEWS_MODELS`` (``"app_label.model"``; nothing is
+    reviewable without it), or the object does not exist.
+    """
+    try:
+        model = ContentType.objects.get_for_id(content_type_id).model_class()
+    except (ObjectDoesNotExist, ValueError, TypeError):
+        raise Http404
+    reviewable = {label.lower() for label in getattr(settings, "REVIEWS_MODELS", ())}
+    if model is None or model._meta.label_lower not in reviewable:
+        raise Http404
+    try:
+        return model._default_manager.get(pk=content_id)
+    except (ObjectDoesNotExist, ValueError, TypeError):
+        raise Http404
+
+
 def add_form(request, content_type_id, content_id, template_name="reviews/review_form.html"):
     """Displays the form to add a review. Dispatches the POST request of the form to save or reedit."""
-    ctype = ContentType.objects.get_for_id(content_type_id)
-    try:
-        obj = ctype.get_object_for_this_type(pk=content_id)
-    except ctype.model_class().DoesNotExist:
-        raise Http404
+    obj = _get_reviewable_object(content_type_id, content_id)
 
     if reviews_utils.has_rated(request, obj):
         return HttpResponseRedirect(reverse("reviews_already_rated"))
@@ -93,9 +109,7 @@ def reedit(request, template_name="reviews/review_form.html"):
     # get object
     content_type_id = request.POST.get("content_type_id")
     content_id = request.POST.get("content_id")
-
-    ctype = ContentType.objects.get_for_id(content_type_id)
-    obj = ctype.get_object_for_this_type(pk=content_id)
+    obj = _get_reviewable_object(content_type_id, content_id)
 
     if reviews_utils.has_rated(request, obj):
         return HttpResponseRedirect(reverse("reviews_already_rated"))
@@ -113,6 +127,7 @@ def reedit(request, template_name="reviews/review_form.html"):
         )
 
     form = ReviewAddForm(data=request.POST)
+    form.request = request
     return render(
         request,
         template_name,
@@ -121,7 +136,7 @@ def reedit(request, template_name="reviews/review_form.html"):
             "content_id": content_id,
             "form": form,
             "scores": scores,
-            "object": object,
+            "object": obj,
             "show_preview": settings.REVIEWS_SHOW_PREVIEW,
         },
     )
@@ -136,7 +151,11 @@ def reedit_or_save(request):
 
 
 def save(request):
-    """Saves a review."""
+    """Saves a review of the object named by the POST fields ``content_type_id`` and ``content_id`` and redirects to
+    the thank-you page; shows the form with its errors again if the review is invalid. Raises Http404 if that object
+    is not reviewable (see ``_get_reviewable_object``).
+    """
+    obj = _get_reviewable_object(request.POST.get("content_type_id"), request.POST.get("content_id"))
     form = ReviewAddForm(data=request.POST)
     form.request = request
     if form.is_valid():
@@ -144,8 +163,7 @@ def save(request):
             request.session.create()
 
         new_review = form.save(commit=False)
-        new_review.content_type_id = request.POST.get("content_type_id")
-        new_review.content_id = request.POST.get("content_id")
+        new_review.content = obj
         new_review.session_id = request.session.session_key
         new_review.ip_address = request.META.get("REMOTE_ADDR")
         if request.user.is_authenticated:
@@ -161,16 +179,16 @@ def save(request):
 
         return HttpResponseRedirect(reverse("reviews_thank_you"))
 
+    return reedit(request)
+
 
 def preview(request, template_name="reviews/review_preview.html"):
     """Displays a preview of the review."""
     content_type_id = request.POST.get("content_type_id")
     content_id = request.POST.get("content_id")
+    obj = _get_reviewable_object(content_type_id, content_id)
 
-    ctype = ContentType.objects.get_for_id(content_type_id)
-    obj = ctype.get_object_for_this_type(pk=content_id)
-
-    if request.user.is_authenticated():
+    if request.user.is_authenticated:
         name = request.user.get_full_name()
         email = request.user.email
     else:
@@ -193,8 +211,7 @@ def thank_you(request, template_name="reviews/thank_you.html"):
     """Displays a thank you page."""
     if "last-rated-object" in request.session:
         content_type_id, content_id = request.session.get("last-rated-object")
-        obj_type = ContentType.objects.get_for_id(content_type_id)
-        obj = obj_type.get_object_for_this_type(pk=content_id)
+        obj = _get_reviewable_object(content_type_id, content_id)
         del request.session["last-rated-object"]
     else:
         obj = None

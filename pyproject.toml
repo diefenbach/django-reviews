@@ -31,3 +31,18 @@ include = ["reviews*"]
 
 [tool.setuptools.dynamic]
 version = { attr = "reviews.__version__" }
+
+[dependency-groups]
+dev = [
+    "pytest>=8,<10",
+    "pytest-django>=4.9,<5",
+    "ruff>=0.8,<1",
+]
+
+[tool.pytest.ini_options]
+DJANGO_SETTINGS_MODULE = "tests.settings"
+python_files = ["tests.py", "test_*.py"]
+pythonpath = ["."]
+
+[tool.ruff]
+line-length = 120

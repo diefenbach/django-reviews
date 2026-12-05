@@ -13,3 +13,5 @@ lfs.db
 *media/
 *build/
 *dist
+!/bin/
+.venv/
