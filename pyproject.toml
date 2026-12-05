@@ -6,7 +6,7 @@ build-backend = "setuptools.build_meta"
 name = "django-reviews"
 dynamic = ["version"]
 description = "Generic reviews for Django."
-readme = "README.txt"
+readme = "README.md"
 license = "BSD-3-Clause"
 license-files = ["LICENSE.txt"]
 authors = [{ name = "Kai Diefenbach" }]
