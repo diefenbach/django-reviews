@@ -48,8 +48,7 @@ def _get_reviewable_object(content_type_id: str | int | None, content_id: str | 
         model = ContentType.objects.get_for_id(content_type_id).model_class()
     except (ObjectDoesNotExist, ValueError, TypeError):
         raise Http404
-    reviewable = {label.lower() for label in getattr(settings, "REVIEWS_MODELS", ())}
-    if model is None or model._meta.label_lower not in reviewable:
+    if model is None or model._meta.label_lower not in reviews_utils.reviewable_labels():
         raise Http404
     try:
         return model._default_manager.get(pk=content_id)
