@@ -122,3 +122,11 @@ def test_the_thank_you_page_does_not_load_an_object_that_is_not_reviewable(clien
     response = client.get(reverse("reviews_thank_you"))
 
     assert response.status_code == 404
+
+
+def test_re_editing_a_review_passes_the_reviewed_object_to_the_form(client, page):
+    """Themes show the reviewed object on the form (django-lfs: its name and breadcrumbs)."""
+    response = client.post(reverse("reviews_reedit"), {**ids(page), "score": "4.0", "edit": "Edit"})
+
+    assert response.status_code == 200
+    assert response.context["object"] == page

@@ -127,6 +127,7 @@ def reedit(request, template_name="reviews/review_form.html"):
         )
 
     form = ReviewAddForm(data=request.POST)
+    form.request = request
     return render(
         request,
         template_name,
@@ -135,7 +136,7 @@ def reedit(request, template_name="reviews/review_form.html"):
             "content_id": content_id,
             "form": form,
             "scores": scores,
-            "object": object,
+            "object": obj,
             "show_preview": settings.REVIEWS_SHOW_PREVIEW,
         },
     )
