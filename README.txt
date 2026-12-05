@@ -19,6 +19,18 @@ For more documentation please visit: http://packages.python.org/django-reviews/
 
 Changes
 =======
+3.0.0 (unreleased)
+------------------
+* Security: the review views load only objects of the models listed in the new
+  setting ``REVIEWS_MODELS`` and answer 404 for every other object and for
+  unknown content types. Before, any object could be loaded by content type
+  and id (e.g. user accounts or orders) and a review attached to it.
+  Breaking: without ``REVIEWS_MODELS`` nothing can be reviewed; add e.g.
+  ``REVIEWS_MODELS = ["catalog.product"]`` to your settings.
+* Fix the preview (``is_authenticated`` is a property).
+* Fix re-editing a review.
+* Tests run on their own with ``bin/test``.
+
 1.2.1 (2017-03-03)
 ------------------
 * Handle review requests which does not exist (Maciej Wiśniowski)

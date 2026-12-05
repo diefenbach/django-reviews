@@ -21,6 +21,13 @@ Settings
 
 There are several settings which you can use within settings.py:
 
+REVIEWS_MODELS
+
+    The models whose objects can be reviewed, as ``"app_label.model"``, e.g.
+    ``REVIEWS_MODELS = ["catalog.product"]``. The review views answer 404 for
+    objects of any other model and for unknown content types. Without this
+    setting nothing can be reviewed.
+
 REVIEWS_IS_MODERATED
 
     If True the admin has to publish a review manually. Otherwise a review is
@@ -66,8 +73,8 @@ Example
 There is a simple example provided with this product.
 
 To install it just make sure *django.contrib.flatpages* has been installed (a
-flatpage will serve as our test content) and add reviews.example to
-*INSTALLED_APPS*.
+flatpage will serve as our test content), add reviews.example to
+*INSTALLED_APPS* and set ``REVIEWS_MODELS = ["flatpages.flatpage"]``.
 
 Now add a flatpage and browse to it. You should be able to add reviews to the
 flatpage now.
