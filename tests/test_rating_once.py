@@ -30,3 +30,15 @@ def test_saving_a_second_review_through_re_edit_is_refused(client, page):
     assert response.status_code == 302
     assert response["Location"] == reverse("reviews_already_rated")
     assert Review.objects.count() == 1
+
+
+def test_posting_another_reviewable_object_to_the_form_of_another_saves_no_review(client, page):
+    """The form posts the object's ids again as hidden fields; the URL's object is the one checked for a rating, so
+    the review must not go to another object named in the POST (that would bypass the already-rated check)."""
+    other = FlatPage.objects.create(url="/other/", title="Other")
+    url = reverse("reviews_add", args=[ContentType.objects.get_for_model(page).pk, page.pk])
+
+    response = client.post(url, {**ids(other), "score": "5.0"})
+
+    assert response.status_code == 404
+    assert not Review.objects.exists()

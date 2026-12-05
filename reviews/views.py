@@ -58,7 +58,9 @@ def _get_reviewable_object(content_type_id: str | int | None, content_id: str | 
 
 
 def add_form(request, content_type_id, content_id, template_name="reviews/review_form.html"):
-    """Displays the form to add a review. Dispatches the POST request of the form to save or reedit."""
+    """Displays the form to add a review. Dispatches the POST request of the form to save or preview. Raises Http404
+    if the object is not reviewable or the POST names another object than the URL.
+    """
     obj = _get_reviewable_object(content_type_id, content_id)
 
     if reviews_utils.has_rated(request, obj):
@@ -76,6 +78,10 @@ def add_form(request, content_type_id, content_id, template_name="reviews/review
         )
 
     if request.method == "POST":
+        # save and preview load the object from the POST; it must be the object checked above.
+        posted = (request.POST.get("content_type_id"), request.POST.get("content_id"))
+        if posted != (str(content_type_id), str(content_id)):
+            raise Http404
         form = ReviewAddForm(data=request.POST)
         # "Attach" the request to the form instance in order to get the user
         # out of the request within the clean method of the form (see above).
