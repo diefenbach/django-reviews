@@ -192,10 +192,16 @@ def save(request):
 
 
 def preview(request, template_name="reviews/review_preview.html"):
-    """Displays a preview of the review."""
+    """Displays a preview of the review; shows the form with its errors again if the review is invalid. Raises
+    Http404 if the object named by the POST fields is not reviewable (see ``_get_reviewable_object``).
+    """
     content_type_id = request.POST.get("content_type_id")
     content_id = request.POST.get("content_id")
     obj = _get_reviewable_object(content_type_id, content_id)
+    form = ReviewAddForm(data=request.POST)
+    form.request = request
+    if not form.is_valid():
+        return reedit(request)
 
     if request.user.is_authenticated:
         name = request.user.get_full_name()
@@ -208,7 +214,7 @@ def preview(request, template_name="reviews/review_preview.html"):
         request,
         template_name,
         {
-            "score": float(request.POST.get("score", 0)),
+            "score": form.cleaned_data["score"],
             "object": obj,
             "name": name,
             "email": email,
