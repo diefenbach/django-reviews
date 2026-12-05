@@ -12,10 +12,6 @@ arbitrary content objects.
 - Optional moderation
 - Optional preview
 
-## Documentation
-
-For more documentation please visit: http://packages.python.org/django-reviews/
-
 ## Changes
 
 ### 3.0.0 (unreleased)
