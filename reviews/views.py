@@ -4,8 +4,7 @@ from django.core.exceptions import ObjectDoesNotExist
 from django.db.models import Model
 from django.forms import ModelForm
 from django.forms.utils import ErrorList
-from django.http import Http404
-from django.http import HttpResponseRedirect
+from django.http import Http404, HttpRequest, HttpResponse, HttpResponseRedirect
 from django.shortcuts import render
 from django.urls import reverse
 from django.utils.translation import gettext_lazy as _
@@ -22,8 +21,11 @@ class ReviewAddForm(ModelForm):
         model = Review
         fields = ("user_name", "user_email", "comment", "score")
 
-    def clean(self):
-        """ """
+    def clean(self) -> dict:
+        """Requires the name and the e-mail address of an anonymous reviewer if the settings
+        ``REVIEWS_IS_NAME_REQUIRED`` and ``REVIEWS_IS_EMAIL_REQUIRED`` say so. Needs the request attached to the form
+        as ``form.request``.
+        """
         # For an anonymous user the name is required. Please note that the
         # request has to be passed explicitly to the form object (see add_form)
         msg = _("This field is required")
@@ -56,7 +58,9 @@ def _get_reviewable_object(content_type_id: str | int | None, content_id: str | 
         raise Http404
 
 
-def add_form(request, content_type_id, content_id, template_name="reviews/review_form.html"):
+def add_form(
+    request: HttpRequest, content_type_id: str, content_id: str, template_name: str = "reviews/review_form.html"
+) -> HttpResponse:
     """Displays the form to add a review. Dispatches the POST request of the form to save or preview. Raises Http404
     if the object is not reviewable or the POST names another object than the URL.
     """
@@ -107,7 +111,7 @@ def add_form(request, content_type_id, content_id, template_name="reviews/review
     )
 
 
-def reedit(request, template_name="reviews/review_form.html"):
+def reedit(request: HttpRequest, template_name: str = "reviews/review_form.html") -> HttpResponse:
     """Displays a form to edit a review. This is used if a reviewer re-edits
     a review after she has previewed it.
     """
@@ -147,7 +151,7 @@ def reedit(request, template_name="reviews/review_form.html"):
     )
 
 
-def reedit_or_save(request):
+def reedit_or_save(request: HttpRequest) -> HttpResponse:
     """Edits or saves a review dependent on which button has been pressed."""
     if request.POST.get("edit"):
         return reedit(request)
@@ -155,7 +159,7 @@ def reedit_or_save(request):
         return save(request)
 
 
-def save(request):
+def save(request: HttpRequest) -> HttpResponse:
     """Saves a review of the object named by the POST fields ``content_type_id`` and ``content_id`` and redirects to
     the thank-you page; shows the form with its errors again if the review is invalid. Redirects to the
     already-rated page if the visitor has rated the object before. Raises Http404 if that object is not reviewable
@@ -190,7 +194,7 @@ def save(request):
     return reedit(request)
 
 
-def preview(request, template_name="reviews/review_preview.html"):
+def preview(request: HttpRequest, template_name: str = "reviews/review_preview.html") -> HttpResponse:
     """Displays a preview of the review; shows the form with its errors again if the review is invalid. Raises
     Http404 if the object named by the POST fields is not reviewable (see ``_get_reviewable_object``).
     """
@@ -221,7 +225,7 @@ def preview(request, template_name="reviews/review_preview.html"):
     )
 
 
-def thank_you(request, template_name="reviews/thank_you.html"):
+def thank_you(request: HttpRequest, template_name: str = "reviews/thank_you.html") -> HttpResponse:
     """Displays a thank you page."""
     if "last-rated-object" in request.session:
         content_type_id, content_id = request.session.get("last-rated-object")
