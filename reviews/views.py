@@ -152,10 +152,13 @@ def reedit_or_save(request):
 
 def save(request):
     """Saves a review of the object named by the POST fields ``content_type_id`` and ``content_id`` and redirects to
-    the thank-you page; shows the form with its errors again if the review is invalid. Raises Http404 if that object
-    is not reviewable (see ``_get_reviewable_object``).
+    the thank-you page; shows the form with its errors again if the review is invalid. Redirects to the
+    already-rated page if the visitor has rated the object before. Raises Http404 if that object is not reviewable
+    (see ``_get_reviewable_object``).
     """
     obj = _get_reviewable_object(request.POST.get("content_type_id"), request.POST.get("content_id"))
+    if reviews_utils.has_rated(request, obj):
+        return HttpResponseRedirect(reverse("reviews_already_rated"))
     form = ReviewAddForm(data=request.POST)
     form.request = request
     if form.is_valid():
