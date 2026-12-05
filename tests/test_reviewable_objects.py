@@ -104,6 +104,15 @@ def test_the_preview_of_an_object_that_is_not_reviewable_is_not_found(client, vi
     assert response.status_code == 404
 
 
+def test_the_preview_of_a_reviewable_object_shows_the_review(client, page):
+    data = {**ids(page), "score": "4.0", "user_name": "Jane", "comment": "Fine"}
+
+    response = client.post(reverse("reviews_preview"), data)
+
+    assert response.status_code == 200
+    assert "Jane" in response.content.decode()
+
+
 def test_the_thank_you_page_does_not_load_an_object_that_is_not_reviewable(client, victim):
     """The page loads the last rated object from the session; the setting may have changed since it was saved."""
     session = client.session

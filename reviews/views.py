@@ -184,7 +184,7 @@ def preview(request, template_name="reviews/review_preview.html"):
     content_id = request.POST.get("content_id")
     obj = _get_reviewable_object(content_type_id, content_id)
 
-    if request.user.is_authenticated():
+    if request.user.is_authenticated:
         name = request.user.get_full_name()
         email = request.user.email
     else:
