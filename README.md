@@ -14,7 +14,7 @@ arbitrary content objects.
 
 ## Changes
 
-### 3.0.0 (unreleased)
+### 3.0.0 (2026-12-05)
 
 - Security: the review views load only objects of the models listed in the new
   setting `REVIEWS_MODELS` and answer 404 for every other object and for
