@@ -130,3 +130,13 @@ def test_re_editing_a_review_passes_the_reviewed_object_to_the_form(client, page
 
     assert response.status_code == 200
     assert response.context["object"] == page
+
+
+def test_saving_an_invalid_review_shows_the_form_again(client, page, settings):
+    settings.REVIEWS_IS_NAME_REQUIRED = True
+
+    response = client.post(reverse("reviews_reedit"), {**ids(page), "score": "4.0", "save": "Submit"})
+
+    assert response.status_code == 200
+    assert "This field is required" in response.content.decode()
+    assert not Review.objects.exists()

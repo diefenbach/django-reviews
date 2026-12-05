@@ -29,6 +29,7 @@ Changes
   ``REVIEWS_MODELS = ["catalog.product"]`` to your settings.
 * Fix the preview (``is_authenticated`` is a property).
 * Fix re-editing a review.
+* Show the form with its errors again when saving an invalid review (was a 500).
 * Tests run on their own with ``bin/test``.
 
 1.2.1 (2017-03-03)

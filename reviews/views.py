@@ -151,8 +151,9 @@ def reedit_or_save(request):
 
 
 def save(request):
-    """Saves a review of the object named by the POST fields ``content_type_id`` and ``content_id``. Raises Http404
-    if that object is not reviewable (see ``_get_reviewable_object``).
+    """Saves a review of the object named by the POST fields ``content_type_id`` and ``content_id`` and redirects to
+    the thank-you page; shows the form with its errors again if the review is invalid. Raises Http404 if that object
+    is not reviewable (see ``_get_reviewable_object``).
     """
     obj = _get_reviewable_object(request.POST.get("content_type_id"), request.POST.get("content_id"))
     form = ReviewAddForm(data=request.POST)
@@ -177,6 +178,8 @@ def save(request):
         request.session["last-rated-object"] = [new_review.content_type_id, new_review.content_id]
 
         return HttpResponseRedirect(reverse("reviews_thank_you"))
+
+    return reedit(request)
 
 
 def preview(request, template_name="reviews/review_preview.html"):
