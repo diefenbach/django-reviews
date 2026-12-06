@@ -1,17 +1,31 @@
 # django imports
+from django.conf import settings
 from django.contrib.contenttypes.models import ContentType
 from django.core.exceptions import ObjectDoesNotExist
 from django.db import connection
-from django.db.models import Count, Avg
+from django.db.models import Avg, Count, Model, Q
 
 # review imports
 from reviews.models import Review
 
 
-def get_best_rated():
-    """Returns the best rated instance for all models."""
+def reviewable_labels() -> set[str]:
+    """Returns the lower-case labels (``"app_label.model"``) of the models listed in the setting ``REVIEWS_MODELS``;
+    only their objects can be reviewed. Empty without the setting.
+    """
+    return {label.lower() for label in getattr(settings, "REVIEWS_MODELS", ())}
+
+
+def get_best_rated() -> tuple[Model, float] | None:
+    """Returns the best rated instance and its average score over all reviewable models (see
+    ``reviewable_labels``), or None if there is none.
+    """
+    reviewable = Q(pk__in=[])
+    for label in reviewable_labels():
+        app_label, _, model = label.partition(".")
+        reviewable |= Q(content_type__app_label=app_label, content_type__model=model)
     result = (
-        Review.objects.filter(active=True)
+        Review.objects.filter(reviewable, active=True)
         .values("content_type_id", "content_id")
         .annotate(Avg("score"))
         .order_by("-score__avg")
@@ -26,8 +40,12 @@ def get_best_rated():
         return None
 
 
-def get_best_rated_for_model(instance):
-    """Returns the best rated instance for given model or instance of a model."""
+def get_best_rated_for_model(instance: Model | type[Model]) -> tuple[Model, float] | None:
+    """Returns the best rated instance and its average score for the given model or instance of a model, or None if
+    there is none or the model is not reviewable (see ``reviewable_labels``).
+    """
+    if instance._meta.label_lower not in reviewable_labels():
+        return None
     ctype = ContentType.objects.get_for_model(instance)
 
     result = (

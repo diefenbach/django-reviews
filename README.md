@@ -14,6 +14,20 @@ arbitrary content objects.
 
 ## Changes
 
+### 3.0.1 (unreleased)
+
+- Security: a visitor can no longer save more than one review of an object by
+  posting to the re-edit view again; the save checks "already rated" now.
+- Security: the add form refuses (404) a POST that names another object than
+  its URL, so the "already rated" check cannot be bypassed that way.
+- `get_best_rated` and `get_best_rated_for_model` return only objects of
+  `REVIEWS_MODELS`. Reviews of other models may exist from before 3.0.0; check
+  for them and delete them.
+- The preview validates the review through the form and shows the form with
+  its errors again (a non-numeric score was a 500).
+- The preview form has a CSRF token (submitting after a preview was a 403).
+  If you override `reviews/review_preview.html`, add `{% csrf_token %}` to it.
+
 ### 3.0.0 (2026-12-05)
 
 - Security: the review views load only objects of the models listed in the new

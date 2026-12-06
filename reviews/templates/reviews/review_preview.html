@@ -3,6 +3,7 @@
 
 <form action="{% url 'reviews_reedit' %}"
       method="post">
+    {% csrf_token %}
 
     <div>
         {{ name }}
