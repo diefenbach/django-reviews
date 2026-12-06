@@ -14,7 +14,7 @@ arbitrary content objects.
 
 ## Changes
 
-### 3.0.1 (unreleased)
+### 3.0.1 (2026-12-06)
 
 - Security: a visitor can no longer save more than one review of an object by
   posting to the re-edit view again; the save checks "already rated" now.
