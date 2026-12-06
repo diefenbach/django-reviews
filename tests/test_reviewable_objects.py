@@ -7,6 +7,7 @@ from django.contrib.auth.models import User
 from django.contrib.contenttypes.models import ContentType
 from django.contrib.flatpages.models import FlatPage
 from django.db import models
+from django.http import HttpRequest
 from django.urls import reverse
 
 from reviews.models import Review
@@ -140,3 +141,80 @@ def test_saving_an_invalid_review_shows_the_form_again(client, page, settings):
     assert response.status_code == 200
     assert "This field is required" in response.content.decode()
     assert not Review.objects.exists()
+
+
+def page_is_reviewable(request: HttpRequest, obj: models.Model) -> bool:
+    """A REVIEWS_IS_REVIEWABLE hook for the tests: only flat pages that are not "hidden" may be reviewed."""
+    return obj.title != "hidden"
+
+
+@pytest.fixture
+def hook(settings) -> None:
+    """Lets the host project decide through ``page_is_reviewable``."""
+    settings.REVIEWS_IS_REVIEWABLE = "tests.test_reviewable_objects.page_is_reviewable"
+
+
+@pytest.fixture
+def hidden_page() -> FlatPage:
+    """A flat page of a reviewable model that the hook refuses."""
+    return FlatPage.objects.create(url="/hidden/", title="hidden")
+
+
+def test_the_form_of_an_object_the_hook_refuses_is_not_found(client, hook, hidden_page):
+    response = client.get(add_url(hidden_page))
+
+    assert response.status_code == 404
+    assert "/hidden/" not in response.content.decode()
+
+
+def test_posting_the_form_of_an_object_the_hook_refuses_saves_no_review(client, hook, hidden_page):
+    response = client.post(add_url(hidden_page), {**ids(hidden_page), "score": "4.0", "comment": "Fine"})
+
+    assert response.status_code == 404
+    assert not Review.objects.exists()
+
+
+def test_saving_a_review_of_an_object_the_hook_refuses_is_not_found(client, hook, hidden_page):
+    response = client.post(reverse("reviews_reedit"), {**ids(hidden_page), "score": "4.0", "save": "Submit"})
+
+    assert response.status_code == 404
+    assert not Review.objects.exists()
+
+
+def test_re_editing_and_previewing_an_object_the_hook_refuses_is_not_found(client, hook, hidden_page):
+    data = {**ids(hidden_page), "score": "4.0", "edit": "Edit"}
+
+    assert client.post(reverse("reviews_reedit"), data).status_code == 404
+    assert client.post(reverse("reviews_preview"), data).status_code == 404
+
+
+def test_the_thank_you_page_does_not_load_an_object_the_hook_refuses(client, hook, hidden_page):
+    session = client.session
+    session["last-rated-object"] = list(ids(hidden_page).values())
+    session.save()
+
+    response = client.get(reverse("reviews_thank_you"))
+
+    assert response.status_code == 404
+
+
+def staff_only(request: HttpRequest, obj: models.Model) -> bool:
+    """A REVIEWS_IS_REVIEWABLE hook that decides by the visitor."""
+    return request.user.is_staff
+
+
+def test_the_hook_decides_by_the_request(client, settings, page):
+    """A host project may decide by the visitor (e.g. staff may review unpublished objects)."""
+    settings.REVIEWS_IS_REVIEWABLE = "tests.test_reviewable_objects.staff_only"
+    User.objects.create_user("staff", "staff@example.com", "secret", is_staff=True)
+
+    assert client.get(add_url(page)).status_code == 404
+    client.login(username="staff", password="secret")
+    assert client.get(add_url(page)).status_code == 200
+
+
+def test_with_the_hook_an_object_it_accepts_is_reviewed(client, hook, page):
+    response = client.post(add_url(page), {**ids(page), "score": "4.0", "comment": "Fine"})
+
+    assert response.status_code == 302
+    assert Review.objects.get().content == page

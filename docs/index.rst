@@ -28,6 +28,13 @@ REVIEWS_MODELS
     objects of any other model and for unknown content types. Without this
     setting nothing can be reviewed.
 
+REVIEWS_IS_REVIEWABLE
+
+    The dotted path of a callable ``(request, obj) -> bool`` that decides
+    whether an object of ``REVIEWS_MODELS`` may be reviewed, e.g. to refuse
+    unpublished objects. The review views answer 404 when it returns False.
+    Without this setting every object of ``REVIEWS_MODELS`` is reviewable.
+
 REVIEWS_IS_MODERATED
 
     If True the admin has to publish a review manually. Otherwise a review is

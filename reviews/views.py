@@ -41,10 +41,13 @@ class ReviewAddForm(ModelForm):
         return self.cleaned_data
 
 
-def _get_reviewable_object(content_type_id: str | int | None, content_id: str | int | None) -> Model:
+def _get_reviewable_object(
+    request: HttpRequest, content_type_id: str | int | None, content_id: str | int | None
+) -> Model:
     """Returns the object with ``content_id`` of the content type ``content_type_id``. Raises Http404 if the content
     type is unknown, its model is not listed in the setting ``REVIEWS_MODELS`` (``"app_label.model"``; nothing is
-    reviewable without it), or the object does not exist.
+    reviewable without it), the object does not exist, or the hook ``REVIEWS_IS_REVIEWABLE`` refuses it (see
+    ``reviews_utils.is_reviewable``).
     """
     try:
         model = ContentType.objects.get_for_id(content_type_id).model_class()
@@ -53,9 +56,12 @@ def _get_reviewable_object(content_type_id: str | int | None, content_id: str | 
     if model is None or model._meta.label_lower not in reviews_utils.reviewable_labels():
         raise Http404
     try:
-        return model._default_manager.get(pk=content_id)
+        obj = model._default_manager.get(pk=content_id)
     except (ObjectDoesNotExist, ValueError, TypeError):
         raise Http404
+    if not reviews_utils.is_reviewable(request, obj):
+        raise Http404
+    return obj
 
 
 def add_form(
@@ -64,7 +70,7 @@ def add_form(
     """Displays the form to add a review. Dispatches the POST request of the form to save or preview. Raises Http404
     if the object is not reviewable or the POST names another object than the URL.
     """
-    obj = _get_reviewable_object(content_type_id, content_id)
+    obj = _get_reviewable_object(request, content_type_id, content_id)
 
     if reviews_utils.has_rated(request, obj):
         return HttpResponseRedirect(reverse("reviews_already_rated"))
@@ -118,7 +124,7 @@ def reedit(request: HttpRequest, template_name: str = "reviews/review_form.html"
     # get object
     content_type_id = request.POST.get("content_type_id")
     content_id = request.POST.get("content_id")
-    obj = _get_reviewable_object(content_type_id, content_id)
+    obj = _get_reviewable_object(request, content_type_id, content_id)
 
     if reviews_utils.has_rated(request, obj):
         return HttpResponseRedirect(reverse("reviews_already_rated"))
@@ -165,7 +171,7 @@ def save(request: HttpRequest) -> HttpResponse:
     already-rated page if the visitor has rated the object before. Raises Http404 if that object is not reviewable
     (see ``_get_reviewable_object``).
     """
-    obj = _get_reviewable_object(request.POST.get("content_type_id"), request.POST.get("content_id"))
+    obj = _get_reviewable_object(request, request.POST.get("content_type_id"), request.POST.get("content_id"))
     if reviews_utils.has_rated(request, obj):
         return HttpResponseRedirect(reverse("reviews_already_rated"))
     form = ReviewAddForm(data=request.POST)
@@ -200,7 +206,7 @@ def preview(request: HttpRequest, template_name: str = "reviews/review_preview.h
     """
     content_type_id = request.POST.get("content_type_id")
     content_id = request.POST.get("content_id")
-    obj = _get_reviewable_object(content_type_id, content_id)
+    obj = _get_reviewable_object(request, content_type_id, content_id)
     form = ReviewAddForm(data=request.POST)
     form.request = request
     if not form.is_valid():
@@ -229,7 +235,7 @@ def thank_you(request: HttpRequest, template_name: str = "reviews/thank_you.html
     """Displays a thank you page."""
     if "last-rated-object" in request.session:
         content_type_id, content_id = request.session.get("last-rated-object")
-        obj = _get_reviewable_object(content_type_id, content_id)
+        obj = _get_reviewable_object(request, content_type_id, content_id)
         del request.session["last-rated-object"]
     else:
         obj = None
