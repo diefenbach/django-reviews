@@ -14,6 +14,14 @@ arbitrary content objects.
 
 ## Changes
 
+### 3.1.0 (unreleased)
+
+- New setting `REVIEWS_IS_REVIEWABLE`: the dotted path of a callable
+  `(request, obj) -> bool` that decides whether an object of `REVIEWS_MODELS`
+  may be reviewed; the review views answer 404 when it returns False (e.g. for
+  unpublished products). Without it every object of `REVIEWS_MODELS` is
+  reviewable, as before.
+
 ### 3.0.1 (2026-12-06)
 
 - Security: a visitor can no longer save more than one review of an object by

@@ -4,6 +4,8 @@ from django.contrib.contenttypes.models import ContentType
 from django.core.exceptions import ObjectDoesNotExist
 from django.db import connection
 from django.db.models import Avg, Count, Model, Q
+from django.http import HttpRequest
+from django.utils.module_loading import import_string
 
 # review imports
 from reviews.models import Review
@@ -14,6 +16,18 @@ def reviewable_labels() -> set[str]:
     only their objects can be reviewed. Empty without the setting.
     """
     return {label.lower() for label in getattr(settings, "REVIEWS_MODELS", ())}
+
+
+def is_reviewable(request: HttpRequest, obj: Model) -> bool:
+    """Returns whether ``obj`` (an object of a model in ``REVIEWS_MODELS``) may be reviewed in ``request``. The
+    setting ``REVIEWS_IS_REVIEWABLE`` names a callable ``(request, obj) -> bool`` by its dotted path, so the host
+    project can refuse e.g. unpublished objects; without the setting every object is reviewable. Raises ImportError
+    if the setting names no importable callable.
+    """
+    path = getattr(settings, "REVIEWS_IS_REVIEWABLE", None)
+    if path is None:
+        return True
+    return bool(import_string(path)(request, obj))
 
 
 def get_best_rated() -> tuple[Model, float] | None:
