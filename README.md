@@ -14,7 +14,7 @@ arbitrary content objects.
 
 ## Changes
 
-### 3.1.0 (unreleased)
+### 3.1.0 (2026-12-06)
 
 - New setting `REVIEWS_IS_REVIEWABLE`: the dotted path of a callable
   `(request, obj) -> bool` that decides whether an object of `REVIEWS_MODELS`
